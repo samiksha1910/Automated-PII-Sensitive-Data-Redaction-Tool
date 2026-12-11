@@ -77,7 +77,33 @@
                 <span class="summary-caption">Check the output before sharing</span>
             </article>
         </div>
+                <section class="risk-score-panel" aria-label="Privacy risk assessment">
+            <div class="risk-score-info">
+                <p class="eyebrow">Privacy assessment</p>
+                <h2>Privacy Risk Score</h2>
+                <p>
+                    A heuristic estimate based on the types and number
+                    of sensitive entities detected in this scan.
+                </p>
+            </div>
 
+            <div class="risk-score-result">
+                <strong class="risk-score-number">
+                    {{ privacy_risk.score }}<span>/100</span>
+                </strong>
+                <span class="risk-score-level risk-{{ privacy_risk.level|lower }}">
+                    {{ privacy_risk.level }} Risk
+                </span>
+            </div>
+
+            <progress
+                class="risk-score-track"
+                value="{{ privacy_risk.score }}"
+                max="100"
+                aria-label="Privacy risk score">
+                {{ privacy_risk.score }} out of 100
+            </progress>
+        </section>
         <section class="entity-section" aria-labelledby="entity-breakdown-title">
             <div class="subsection-heading">
                 <div>
@@ -119,6 +145,20 @@
                 <div>
                     <p class="eyebrow">Side-by-side review</p>
                     <h2 id="comparison-title">Original vs. redacted</h2>
+                    <p class="selected-mode">
+    Selected mode:
+    <strong>
+        {% if redaction_mode == "mask" %}
+            Full Masking
+        {% elif redaction_mode == "partial" %}
+            Partial Masking
+        {% elif redaction_mode == "anonymize" %}
+            Anonymization
+        {% else %}
+            Replacement
+        {% endif %}
+    </strong>
+</p>
                 </div>
                 <span class="review-reminder">
                     <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
@@ -139,7 +179,14 @@
                         <span class="panel-tag">SOURCE</span>
                     </div>
                     <div class="text-panel original-panel">
-                        <pre class="content-pre" id="original-text">{{ original_text }}</pre>
+                       <pre class="content-pre" id="original-text">{%- set ns = namespace(position=0) -%}
+{%- for detection in detections -%}
+    {%- if detection.start >= ns.position and detection.end <= original_text|length -%}
+        {{- original_text[ns.position:detection.start] -}}<mark class="pii-highlight pii-{{ detection.entity_type|lower|replace('_', '-') }}" title="{{ detection.entity_type }}">{{- original_text[detection.start:detection.end] -}}</mark>
+        {%- set ns.position = detection.end -%}
+    {%- endif -%}
+{%- endfor -%}
+{{- original_text[ns.position:] -}}</pre>
                     </div>
                     <div class="panel-legend">
                         <span class="legend-swatch" aria-hidden="true"></span>

@@ -5,25 +5,44 @@ from io import BytesIO
 import pytest
 
 import app as app_module
+from auth import create_user, get_user_by_email, save_scan
 from app import create_app
 
 
 @pytest.fixture
-def client():
+def client(tmp_path):
     application = create_app(
         {
             "TESTING": True,
             "SECRET_KEY": "test-only-secret",
             "WTF_CSRF_ENABLED": False,
+            "DATABASE_PATH": str(tmp_path / "test_users.db"),
         }
     )
-    return application.test_client()
 
+    test_client = application.test_client()
+
+    test_client.post("/signup", data={
+        "name": "Test User",
+        "email": "test@example.com",
+        "password": "test-password-123",
+        "confirm_password": "test-password-123",
+    })
+
+    test_client.post("/login", data={
+        "email": "test@example.com",
+        "password": "test-password-123",
+    })
+
+    return test_client
 
 def _stub_scan(monkeypatch, detections=None, sanitized="[PERSON]"):
     monkeypatch.setattr(app_module, "detect_pii", lambda _text: detections or [])
-    monkeypatch.setattr(app_module, "redact_text", lambda _text, _detections: sanitized)
-
+    monkeypatch.setattr(
+        app_module,
+        "redact_text",
+        lambda _text, _detections, mode="replace": sanitized
+    )
 
 def test_homepage_renders(client):
     response = client.get("/")
@@ -61,7 +80,7 @@ def test_scan_accepts_pasted_text_and_passes_results(monkeypatch, client):
     assert rendered["total_entities"] == 1
     assert rendered["entity_counts"] == {"PERSON": 1}
     assert rendered["entity_types"] == ["PERSON"]
-
+    assert rendered["redaction_mode"] == "replace"
 
 def test_scan_with_no_pii_is_still_successful(monkeypatch, client):
     _stub_scan(monkeypatch, detections=[], sanitized="Nothing to redact.")
@@ -178,7 +197,7 @@ def test_scan_rejects_when_text_and_file_are_both_submitted(client):
 
 def test_scan_escapes_untrusted_html_in_results(monkeypatch, client):
     monkeypatch.setattr(app_module, "detect_pii", lambda _text: [])
-    monkeypatch.setattr(app_module, "redact_text", lambda text, _detections: text)
+    monkeypatch.setattr(app_module, "redact_text", lambda text, _detections, mode="replace": text)
     untrusted_text = "<script>alert('xss')</script> ordinary text."
 
     response = client.post("/scan", data={"text": untrusted_text})
@@ -225,3 +244,60 @@ def test_post_routes_require_csrf():
 
     assert scan_response.status_code == 400
     assert download_response.status_code == 400
+
+def test_history_page_renders_empty_state(client):
+    response = client.get("/history")
+
+    assert response.status_code == 200
+    assert b"No scans yet" in response.data
+
+
+def test_history_displays_saved_scan(monkeypatch, client):
+    _stub_scan(monkeypatch, sanitized="[PERSON]")
+
+    response = client.post("/scan", data={"text": "Jane Smith"})
+
+    assert response.status_code == 200
+
+    history_response = client.get("/history")
+
+    assert history_response.status_code == 200
+    assert b"Pasted text" in history_response.data
+    assert b"[PERSON]" in history_response.data
+    response = client.post("/scan", data={"text": "Jane Smith"})
+
+    assert response.status_code == 200
+
+    history_response = client.get("/history")
+
+    assert history_response.status_code == 200
+    assert b"Pasted text" in history_response.data
+    assert b"[PERSON]" in history_response.data
+
+
+def test_history_is_private_to_each_user(client, tmp_path):
+    database_path = client.application.config["DATABASE_PATH"]
+
+    second_user_id = create_user(
+        database_path,
+        "Second User",
+        "second@example.com",
+        "second-password-123",
+    )
+
+    save_scan(
+        database_path=database_path,
+        user_id=second_user_id,
+        filename="second-user.txt",
+        redacted_text="[EMAIL]",
+        redaction_mode="replace",
+        total_entities=1,
+        entity_counts={"EMAIL_ADDRESS": 1},
+        risk_score=12,
+        risk_level="Low",
+    )
+
+    response = client.get("/history")
+
+    assert response.status_code == 200
+    assert b"second-user.txt" not in response.data

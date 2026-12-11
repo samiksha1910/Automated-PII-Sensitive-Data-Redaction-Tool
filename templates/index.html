@@ -102,7 +102,7 @@
         <div class="section-heading section-heading-centered">
             <p class="eyebrow">Secure processing</p>
             <h2 id="processor-title">Your text, protected in a few steps</h2>
-            <p>Paste content or choose a TXT file. Your upload is processed in memory.</p>
+            <p>Paste content or upload a TXT, PDF or DOCX document. Files are processed in memory.</p>
         </div>
 
         <div class="processor-card">
@@ -205,22 +205,22 @@
                     data-panel="upload"
                     hidden
                 >
-                    <span class="field-label">Choose a TXT document</span>
+                    <span class="field-label">Choose a document</span>
                     <div class="drop-zone" id="drop-zone">
                         <span class="upload-icon" aria-hidden="true">
                             <svg viewBox="0 0 32 32" fill="none">
                                 <path d="M16 21V7m0 0-5 5m5-5 5 5M6 19v7h20v-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
                         </span>
-                        <p class="drop-title">Drop your TXT file here</p>
-                        <p class="drop-subtitle">or browse files from your device</p>
+                        <p class="drop-title">Drop your file here</p>
+                        <p class="drop-subtitle">TXT, PDF or DOCX — or browse files from your device</p>
                         <label class="button button-secondary browse-button" for="file-input">Browse files</label>
                         <input
                             class="visually-hidden"
                             type="file"
                             id="file-input"
                             name="file"
-                            accept=".txt,text/plain"
+                            accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                             aria-describedby="upload-hint selected-file-name"
                             disabled
                         >
@@ -243,7 +243,16 @@
                 </div>
 
                 <p class="form-validation" id="form-validation" role="alert" hidden></p>
-
+                <div class="redaction-mode">
+                    <label for="redaction-mode">Choose Redaction Mode</label>
+                    <select name="redaction_mode" id="redaction-mode">
+                        <option value="replace" selected>Replacement — [EMAIL], [PHONE]</option>
+                        <option value="mask">Full Masking — ********</option>
+                        <option value="partial">Partial Masking — a***@gmail.com</option>
+                        <option value="anonymize">Anonymization — email_1@example.com</option>
+                    </select>
+                    <p>Select how detected sensitive information should be protected.</p>
+                </div>
                 <div class="scan-actions">
                     <p class="scan-note">
                         <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
@@ -285,7 +294,7 @@
                     </svg>
                 </span>
                 <h3>Upload or Paste</h3>
-                <p>Add your text or upload a TXT document to begin a scan.</p>
+                <p>Add your text or upload a TXT, PDF or DOCX document to begin a scan.</p>
             </article>
             <article class="step-card">
                 <span class="step-number">02</span>

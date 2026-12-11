@@ -33,6 +33,7 @@ _ANALYZED_ENTITIES = [
 _CUSTOM_RECOGNIZER_NAMES = {
     "Indian Aadhaar Pattern Recognizer",
     "Indian PAN Pattern Recognizer",
+    "Indian Phone Pattern Recognizer",
 }
 
 
@@ -53,6 +54,7 @@ def _get_analyzer() -> Any:
         from .custom_patterns import (
             create_aadhaar_recognizer,
             create_pan_recognizer,
+            create_phone_recognizer,
         )
 
         nlp_configuration = {
@@ -75,6 +77,7 @@ def _get_analyzer() -> Any:
         )
         registry.add_recognizer(create_aadhaar_recognizer())
         registry.add_recognizer(create_pan_recognizer())
+        registry.add_recognizer(create_phone_recognizer())
 
         analyzer = AnalyzerEngine(
             registry=registry,
@@ -154,7 +157,15 @@ def _resolve_conflicts(
             raise RuntimeError("Presidio returned invalid character offsets.")
         if start < 0 or end <= start or end > len(original_text):
             raise RuntimeError("Presidio returned character offsets outside the input.")
+        detected_text = original_text[start:end].strip().casefold()
 
+        if result.entity_type == "PERSON" and detected_text in {
+            "aadhaar",
+            "aadhar",
+            "pan",
+            "uid",
+        }:
+            continue
         candidate = {
             "entity_type": result.entity_type,
             "start": start,

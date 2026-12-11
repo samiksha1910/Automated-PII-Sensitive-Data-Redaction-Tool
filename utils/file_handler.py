@@ -1,10 +1,14 @@
-"""In-memory validation and decoding for uploaded TXT files."""
+
+"""In-memory validation and text extraction for TXT, PDF and DOCX uploads."""
 
 from __future__ import annotations
 
+from io import BytesIO
 from typing import AbstractSet
 
 from werkzeug.datastructures import FileStorage
+from pypdf import PdfReader
+from docx import Document
 
 
 class UploadError(ValueError):
@@ -12,51 +16,93 @@ class UploadError(ValueError):
 
 
 class NoFileSelectedError(UploadError):
-    """Raised when a file input has no selected filename."""
+    pass
 
 
 class UnsupportedFileTypeError(UploadError):
-    """Raised when the upload extension is not allowed."""
+    pass
 
 
 class UploadTooLargeError(UploadError):
-    """Raised when the uploaded bytes exceed the configured size limit."""
+    pass
 
 
 class InvalidTextFileError(UploadError):
-    """Raised when the upload cannot be treated as UTF-8 text."""
+    pass
 
 
 def read_uploaded_text(
     uploaded_file: FileStorage,
     max_size: int,
-    allowed_extensions: AbstractSet[str] = frozenset({"txt"}),
+    allowed_extensions: AbstractSet[str] = frozenset({"txt", "pdf", "docx"}),
 ) -> str:
-    """Validate and decode an upload without writing it to disk.
+    """Validate and extract text from an upload without saving it to disk."""
 
-    The user-supplied filename is consulted only for its extension; it is
-    never used as a path or persisted.
-    """
     if not uploaded_file or not uploaded_file.filename:
         raise NoFileSelectedError("No file was selected.")
 
     extension = uploaded_file.filename.rpartition(".")[2].lower()
-    if extension not in {item.lower().lstrip(".") for item in allowed_extensions}:
-        raise UnsupportedFileTypeError("Unsupported file type. Upload a .txt file.")
+
+    allowed = {item.lower().lstrip(".") for item in allowed_extensions}
+    if extension not in allowed:
+        raise UnsupportedFileTypeError(
+            "Unsupported file type. Upload a TXT, PDF or DOCX file."
+        )
+
     if max_size < 0:
         raise ValueError("max_size must not be negative.")
 
     content = uploaded_file.stream.read(max_size + 1)
+
     if len(content) > max_size:
         raise UploadTooLargeError("The uploaded file exceeds the 2 MB limit.")
 
     try:
-        text = content.decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
+        if extension == "txt":
+            text = content.decode("utf-8-sig")
+            if "\x00" in text:
+                raise InvalidTextFileError("The uploaded file is not valid text.")
+
+        elif extension == "pdf":
+            reader = PdfReader(BytesIO(content))
+
+            if reader.is_encrypted:
+                raise InvalidTextFileError(
+                    "Password-protected PDFs are not supported."
+                )
+
+            text = "\n".join(page.extract_text() or "" for page in reader.pages)
+
+            if not text.strip():
+                raise InvalidTextFileError(
+                    "No readable text found in PDF. Scanned image PDFs are not supported."
+                )
+
+        elif extension == "docx":
+            document = Document(BytesIO(content))
+            paragraphs = [
+                paragraph.text
+                for paragraph in document.paragraphs
+                if paragraph.text.strip()
+            ]
+
+            for table in document.tables:
+                for row in table.rows:
+                    paragraphs.append(" | ".join(cell.text for cell in row.cells))
+
+            text = "\n".join(paragraphs)
+
+            if not text.strip():
+                raise InvalidTextFileError("No readable text found in DOCX.")
+
+        else:
+            raise UnsupportedFileTypeError("Unsupported file type.")
+
+    except InvalidTextFileError:
+        raise
+    except Exception as exc:
         raise InvalidTextFileError(
-            "The uploaded file must use UTF-8 text encoding."
+            "The uploaded file is invalid, corrupted or cannot be read."
         ) from exc
 
-    if "\x00" in text:
-        raise InvalidTextFileError("The uploaded file is not valid text.")
     return text

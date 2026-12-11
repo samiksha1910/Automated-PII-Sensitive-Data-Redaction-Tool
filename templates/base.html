@@ -27,14 +27,32 @@
             </a>
 
             <nav class="main-nav" aria-label="Main navigation">
-                <a href="{{ url_for('home') }}#top">Home</a>
-                <a href="{{ url_for('home') }}#how-it-works">How It Works</a>
-                <a href="{{ url_for('home') }}#about">About</a>
+                {% if logged_in %}
+                    <a href="{{ url_for('home') }}#top">Scanner</a>
+                    <a href="{{ url_for('history') }}">Scan History</a>
+                    <span class="nav-greeting">Hi, {{ session_user_name }}</span>
+                    <form class="nav-logout-form" action="{{ url_for('logout') }}" method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="nav-logout" type="submit">Log out</button>
+                    </form>
+                {% else %}
+                    <a href="{{ url_for('login') }}">Log in</a>
+                    <a class="nav-signup" href="{{ url_for('signup') }}">Create account</a>
+                {% endif %}
             </nav>
         </div>
     </header>
 
     <main id="main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-stack page-shell" aria-live="polite">
+                    {% for category, message in messages %}
+                        <div class="flash-message flash-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
         {% block content %}{% endblock %}
     </main>
 

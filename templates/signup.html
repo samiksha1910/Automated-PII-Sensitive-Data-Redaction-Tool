@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Create account — PII Shield{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<section class="auth-section">
+    <div class="auth-card">
+        <div class="auth-mark" aria-hidden="true">盾</div>
+        <p class="eyebrow">Get started</p>
+        <h1>Create your account</h1>
+        <p class="auth-subtitle">Set up your secure PII Shield workspace.</p>
+        <form method="post" action="{{ url_for('signup') }}" class="auth-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="name">Full name</label>
+            <input id="name" name="name" type="text" autocomplete="name" placeholder="Your name" minlength="2" required>
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required>
+            <label for="confirm_password">Confirm password</label>
+            <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" placeholder="Enter password again" minlength="8" required>
+            <button class="button button-primary auth-submit" type="submit">Create account</button>
+        </form>
+        <p class="auth-switch">Already have an account? <a href="{{ url_for('login') }}">Log in</a></p>
+    </div>
+</section>
+{% endblock %}

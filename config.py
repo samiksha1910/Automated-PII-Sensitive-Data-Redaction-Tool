@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 
 def _environment_flag(name: str, default: bool = False) -> bool:
@@ -18,9 +19,10 @@ class Config:
 
     APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
     SECRET_KEY = os.getenv("FLASK_SECRET_KEY")
+    DATABASE_PATH = os.getenv("PII_DATABASE_PATH", str(Path(__file__).resolve().parent / "instance" / "pii_shield.db"))
     DEBUG = _environment_flag("FLASK_DEBUG")
     MAX_UPLOAD_SIZE = 2 * 1024 * 1024
-    ALLOWED_EXTENSIONS = frozenset({"txt"})
+    ALLOWED_EXTENSIONS = frozenset({"txt","pdf", "docx"})
     # Allow multipart headers while enforcing the exact file limit in file_handler.
     MAX_CONTENT_LENGTH = MAX_UPLOAD_SIZE + 64 * 1024
     WTF_CSRF_ENABLED = True

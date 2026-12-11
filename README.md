@@ -390,3 +390,17 @@ Possible future work, not currently implemented:
 - Add larger test corpora, additional languages/models, and measured
   evaluation. Any accuracy or performance claims should be based on a
   documented evaluation rather than assumed.
+
+## User accounts (Major Project Phase 1)
+
+PII Shield now includes SQLite-backed signup, login, and logout routes. Passwords are stored as Werkzeug password hashes, not as plain text. The scanner and download routes require an authenticated session.
+
+On first run, the application creates `instance/pii_shield.db` automatically. This local database is excluded from Git by `.gitignore`.
+
+For local development, run the application as usual:
+
+```bash
+python app.py
+```
+
+Open `http://127.0.0.1:5000/signup` to create the first account. After signup, the user is redirected to the scanner. To use a stable secret key, set `FLASK_SECRET_KEY` in the environment before starting the app. Production deployments must set this value.

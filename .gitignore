@@ -33,3 +33,6 @@ desktop.ini
 # Temporary files
 *.tmp
 *.bak
+
+# Local SQLite database
+instance/

@@ -51,3 +51,21 @@ def create_pan_recognizer() -> PatternRecognizer:
         ],
         context=["pan", "permanent account number"],
     )
+
+def create_phone_recognizer() -> PatternRecognizer:
+    """Recognize Indian mobile phone numbers."""
+    from presidio_analyzer import Pattern, PatternRecognizer
+
+    return PatternRecognizer(
+        name="Indian Phone Pattern Recognizer",
+        supported_entity="PHONE_NUMBER",
+        supported_language="en",
+        patterns=[
+            Pattern(
+                name="indian_mobile_number",
+                regex=r"(?<!\d)(?:\+91[\s-]?)?[6-9]\d{9}(?!\d)",
+                score=0.95,
+            )
+        ],
+        context=["phone", "mobile", "contact", "call", "number"],
+    )

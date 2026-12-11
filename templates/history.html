@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Scan History — PII Shield{% endblock %}
+
+{% block content %}
+<section class="history-page">
+    <div class="page-header">
+        <h1>Scan History</h1>
+        <p>Your recently completed PII scans.</p>
+        <a href="{{ url_for('home') }}">← Back to Scanner</a>
+    </div>
+
+    {% if scans %}
+        <div class="history-list">
+            {% for scan in scans %}
+                <article class="history-card">
+                    <div class="history-card-header">
+                        <div>
+                            <h2>{{ scan.filename }}</h2>
+                            <p>{{ scan.created_at }}</p>
+                        </div>
+                        <span>{{ scan.risk_level }} Risk</span>
+                    </div>
+
+                    <div class="history-details">
+                        <p><strong>Redaction Mode:</strong> {{ scan.redaction_mode|capitalize }}</p>
+                        <p><strong>Total PII Detected:</strong> {{ scan.total_entities }}</p>
+                        <p><strong>Privacy Risk Score:</strong> {{ scan.risk_score }}/100</p>
+                    </div>
+
+                    <div class="history-entities">
+                        <h3>Detection Counts</h3>
+                        {% for entity, count in scan.entity_counts.items() %}
+                            <span>{{ entity|replace('_', ' ')|title }}: {{ count }}</span>
+                        {% endfor %}
+                    </div>
+
+                    <div class="history-output">
+                        <h3>Redacted Text</h3>
+                        <pre>{{ scan.redacted_text }}</pre>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="history-empty">
+            <h2>No scans yet</h2>
+            <p>Your completed scans will appear here.</p>
+            <a href="{{ url_for('home') }}">Start your first scan</a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

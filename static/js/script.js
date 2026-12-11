@@ -70,10 +70,11 @@
         }
 
         return ranges
-            .map((range) => ({
-                start: converted.get(range.start),
-                end: converted.get(range.end),
-            }))
+    .map((range) => ({
+        ...range,
+        start: converted.get(range.start),
+        end: converted.get(range.end),
+    }))
             .filter(
                 (range) =>
                     Number.isInteger(range.start) &&
@@ -84,14 +85,16 @@
             );
     }
 
+    
     function renderHighlightedText(element, text, detections) {
         const candidates = [];
+
         for (const detection of detections) {
             if (!detection || typeof detection !== "object") continue;
+
             candidates.push(detection);
-            if (Array.isArray(detection.conflicts)) {
-                candidates.push(...detection.conflicts);
-            }
+
+            
         }
 
         const codePointRanges = candidates
@@ -102,31 +105,33 @@
                     item.start >= 0 &&
                     item.end > item.start
             )
-            .map((item) => ({ start: item.start, end: item.end }))
-            .sort((left, right) => left.start - right.start || left.end - right.end);
+            .map((item) => ({
+                start: item.start,
+                end: item.end,
+                entity_type: item.entity_type || "PII",
+            }))
+            .sort((a, b) => a.start - b.start || a.end - b.end);
 
-        const mergedRanges = [];
-        for (const range of codePointRanges) {
-            const previous = mergedRanges[mergedRanges.length - 1];
-            if (previous && range.start < previous.end) {
-                previous.end = Math.max(previous.end, range.end);
-            } else {
-                mergedRanges.push({ ...range });
-            }
-        }
-
-        const ranges = codePointOffsetsToUtf16(text, mergedRanges);
+        const ranges = codePointOffsetsToUtf16(text, codePointRanges);
         const fragment = document.createDocumentFragment();
         let lastIndex = 0;
 
         for (const range of ranges) {
             if (range.start < lastIndex) continue;
+
             fragment.appendChild(
                 document.createTextNode(text.slice(lastIndex, range.start))
             );
+
             const highlight = document.createElement("mark");
-            highlight.className = "sensitive-highlight";
+            const entityClass = String(range.entity_type)
+                .toLowerCase()
+                .replace(/_/g, "-");
+
+            highlight.className = `pii-highlight pii-${entityClass}`;
+            highlight.title = range.entity_type;
             highlight.textContent = text.slice(range.start, range.end);
+
             fragment.appendChild(highlight);
             lastIndex = range.end;
         }
@@ -134,6 +139,7 @@
         fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
         element.replaceChildren(fragment);
     }
+
 
     const scanForm = document.getElementById("scan-form");
     if (scanForm) {
@@ -213,14 +219,19 @@
         }
 
         function validateFile(file) {
-            if (!file.name.toLowerCase().endsWith(".txt")) {
-                return "Please choose a TXT file.";
-            }
-            if (file.size > 2 * 1024 * 1024) {
-                return "The maximum file size is 2 MB.";
-            }
-            return "";
-        }
+    const allowedExtensions = [".txt", ".pdf", ".docx"];
+    const fileName = file.name.toLowerCase();
+
+    if (!allowedExtensions.some(extension => fileName.endsWith(extension))) {
+        return "Please choose a TXT, PDF or DOCX file.";
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+        return "The maximum file size is 2 MB.";
+    }
+
+    return "";
+}
 
         function selectFile(file) {
             if (!file) return;
@@ -315,7 +326,7 @@
                 const file = fileInput.files && fileInput.files[0];
                 if (!file) {
                     event.preventDefault();
-                    setValidationMessage("Choose a TXT file to upload.");
+                    setValidationMessage("Choose a document to upload.");
                     return;
                 }
                 const fileError = validateFile(file);
